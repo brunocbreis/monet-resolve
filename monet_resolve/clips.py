@@ -331,3 +331,37 @@ def place_still(resolve, project, timeline, still, track: int, record: int, fram
         timeline.CreateFusionClip(placed)
     its = [x for x in items(timeline, "video", track) if x.GetStart() - s == record]
     return its[0] if its else None
+
+
+def link_av_pairs(resolve, timeline, video_track: int = 1, audio_track: int = 1) -> Dict:
+    """Link each video item with the audio item of the same clip that starts on the same frame, like Clip > Link Clips.
+
+    `AppendToTimeline` with `mediaType` 1 and 2 (separate video and audio appends) leaves the two halves
+    unlinked; `Timeline.SetClipsLinked([v, a], True)` pairs them so they select and move together. Pairs whose
+    lengths differ (a hand-trimmed audio tail) are linked too and listed under "uneven". Already linked pairs are
+    skipped. Saves. Worked 2026-12-07 (raycast-agents).
+    Returns {"linked", "already", "uneven": [start], "failed": [start], "unpaired": [start]}.
+    """
+    s = timeline.GetStartFrame()
+    aud = {}
+    for a in items(timeline, "audio", audio_track):
+        if a.GetType() != "transition" and a.GetMediaPoolItem():
+            aud[(a.GetStart(), a.GetMediaPoolItem().GetUniqueId())] = a
+    out = {"linked": 0, "already": 0, "uneven": [], "failed": [], "unpaired": []}
+    for v in items(timeline, "video", video_track):
+        c = v.GetMediaPoolItem()
+        a = aud.get((v.GetStart(), c.GetUniqueId())) if c else None
+        if a is None:
+            out["unpaired"].append(v.GetStart() - s)
+            continue
+        if any(x.GetUniqueId() == a.GetUniqueId() for x in (v.GetLinkedItems() or [])):
+            out["already"] += 1
+            continue
+        if a.GetDuration() != v.GetDuration():
+            out["uneven"].append(v.GetStart() - s)
+        if timeline.SetClipsLinked([v, a], True):
+            out["linked"] += 1
+        else:
+            out["failed"].append(v.GetStart() - s)
+    save(resolve)
+    return out

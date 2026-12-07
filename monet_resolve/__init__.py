@@ -21,7 +21,7 @@ from .edit import freeze_item
 from .color import set_input_color_space, export_stills
 from .render import render_frame_tiff, render_timeline_mp4
 from .transitions import build_push, add_push_transition
-from .clips import (append_exact, extend_clip, join_clips, shift_markers, ripple_insert, split_at, items_in_range,
+from .clips import (append_exact, link_av_pairs, extend_clip, join_clips, shift_markers, ripple_insert, split_at, items_in_range,
                     place_still)
 
 __version__ = "0.2.0"
